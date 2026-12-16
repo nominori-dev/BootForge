@@ -21,6 +21,7 @@ struct ContentView: View {
                 }
             }
             .formStyle(.grouped)
+            .frame(minHeight: 475)   // show every section without scrolling
             .disabled(model.isRunning)
 
             footer
