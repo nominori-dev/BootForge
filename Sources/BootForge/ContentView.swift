@@ -21,7 +21,7 @@ struct ContentView: View {
                 }
             }
             .formStyle(.grouped)
-            .frame(minHeight: 475)   // show every section without scrolling
+            .frame(height: 475)   // fixed size: every section visible, window not resizable (zoom disabled)
             .disabled(model.isRunning)
 
             footer

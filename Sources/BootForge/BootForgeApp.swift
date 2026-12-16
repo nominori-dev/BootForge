@@ -23,6 +23,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)   // needed when launched as a bare executable (swift run)
         NSApp.activate()
+        // Fixed-size utility window: no full screen, zoom button disabled (HIG: disable, don't hide).
+        NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main) { note in
+            guard let window = note.object as? NSWindow else { return }
+            // Deferred: SwiftUI re-applies its own window configuration right after the window appears.
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    window.collectionBehavior.insert(.fullScreenNone)
+                    window.standardWindowButton(.zoomButton)?.isEnabled = false
+                }
+            }
+        }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
