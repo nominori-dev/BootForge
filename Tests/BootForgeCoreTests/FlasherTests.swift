@@ -1,0 +1,86 @@
+@testable import BootForgeCore
+import Foundation
+import Testing
+
+/// Records every operation so tests can assert what did — and did not — touch the drive.
+final class FakeSystem: SystemOperations, @unchecked Sendable {
+    private let lock = NSLock()
+    private var _calls: [String] = []
+    var calls: [String] { lock.withLock { _calls } }
+    func log(_ call: String) { lock.withLock { _calls.append(call) } }
+
+    var record = DiskRecord(deviceIdentifier: "disk4", mediaName: "Stick", size: 32_000_000_000)
+    var files: [FileEntry] = [
+        FileEntry(relativePath: "efi/boot/bootx64.efi", size: 1_000),
+        FileEntry(relativePath: "sources/boot.wim", size: 1_000),
+        FileEntry(relativePath: "sources/install.wim", size: 6_000_000_000),
+    ]
+    var canSplitWim = true
+
+    func externalWholeDisks() async throws -> [String] { [record.deviceIdentifier] }
+    func diskRecord(_ id: String) async throws -> DiskRecord { record }
+    func startupWholeDisks() async throws -> Set<String> { ["disk0"] }
+    func attachImage(_ image: URL) async throws -> URL { log("attach"); return URL(fileURLWithPath: "/Volumes/ISO") }
+    func detachImage(_ mountPoint: URL) async throws { log("detach") }
+    func listFiles(at root: URL) async throws -> [FileEntry] { files }
+    func eraseDisk(_ id: String, label: String, scheme: PartitionScheme) async throws { log("erase \(id) \(label) \(scheme.diskutilName)") }
+    func mountedVolume(onDisk id: String, label: String) async throws -> URL { URL(fileURLWithPath: "/Volumes/\(label)") }
+    func copyFile(from: URL, to: URL, progress: @escaping @Sendable (Int64) -> Void) async throws { log("copy \(from.lastPathComponent)") }
+    func splitWim(from: URL, to: URL, partSizeMB: Int) async throws { log("split \(to.lastPathComponent)") }
+    func ejectDisk(_ id: String) async throws { log("eject \(id)") }
+}
+
+struct FlasherTests {
+    let disk = ExternalDisk(id: "disk4", name: "Stick", size: 32_000_000_000, busProtocol: "USB", registryName: "")
+
+    func run(_ system: FakeSystem, label: String = "win11") async throws {
+        let request = FlashRequest(image: URL(fileURLWithPath: "/tmp/win.iso"), disk: disk, scheme: .mbr, label: label)
+        try await Flasher(system: system).run(request) { _ in }
+    }
+
+    @Test func writesInSafeOrder() async throws {
+        let system = FakeSystem()
+        try await run(system)
+        #expect(system.calls == ["attach", "erase disk4 WIN11 MBRFormat", "copy bootx64.efi", "copy boot.wim",
+                                 "split install.swm", "eject disk4", "detach"])
+    }
+
+    @Test func neverErasesWhenDriveChanged() async {
+        let system = FakeSystem()
+        system.record.mediaName = "Different Drive"
+        await #expect(throws: FlashError.driveChanged) { try await run(system) }
+        #expect(!system.calls.contains { $0.hasPrefix("erase") })
+        #expect(system.calls.last == "detach")
+    }
+
+    @Test func neverErasesNonWindowsImage() async {
+        let system = FakeSystem()
+        system.files = [FileEntry(relativePath: "readme.txt", size: 1)]
+        await #expect(throws: FlashError.notWindowsMedia) { try await run(system) }
+        #expect(!system.calls.contains { $0.hasPrefix("erase") })
+    }
+
+    @Test func neverErasesWithoutWimSplitter() async {
+        let system = FakeSystem()
+        system.canSplitWim = false
+        await #expect(throws: FlashError.wimSplitterMissing) { try await run(system) }
+        #expect(!system.calls.contains { $0.hasPrefix("erase") })
+    }
+
+    @Test func neverErasesDriveThatIsTooSmall() async {
+        let system = FakeSystem()
+        system.record.size = 6_000_000_000   // image needs ~6 GB, 95% of this drive is less
+        let small = ExternalDisk(id: "disk4", name: "Stick", size: 6_000_000_000, busProtocol: "USB", registryName: "")
+        let request = FlashRequest(image: URL(fileURLWithPath: "/tmp/win.iso"), disk: small, scheme: .mbr, label: "W")
+        await #expect(throws: FlashError.driveTooSmall(needed: 6_000_002_000, available: 6_000_000_000)) {
+            try await Flasher(system: system).run(request) { _ in }
+        }
+        #expect(!system.calls.contains { $0.hasPrefix("erase") })
+    }
+
+    @Test func rejectsEmptyLabel() async {
+        let system = FakeSystem()
+        await #expect(throws: FlashError.invalidLabel) { try await run(system, label: "") }
+        #expect(system.calls.isEmpty)
+    }
+}
