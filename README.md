@@ -2,7 +2,7 @@
 
 Create bootable Windows installation USB drives on macOS — simply and safely.
 
-1. Plug in a USB drive (only external USB drives and SD cards are ever listed).
+1. Plug in a USB drive (only external USB drives are ever listed, including SD cards in a USB reader).
 2. Choose a Windows installation `.iso` you are licensed to use.
 3. Confirm you understand the drive will be erased, click **Write…**, and confirm again.
 

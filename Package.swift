@@ -13,5 +13,6 @@ let package = Package(
         .target(name: "BootForgeSystem", dependencies: ["BootForgeCore"]),
         .executableTarget(name: "BootForge", dependencies: ["BootForgeCore", "BootForgeSystem"]),
         .testTarget(name: "BootForgeCoreTests", dependencies: ["BootForgeCore"]),
+        .testTarget(name: "BootForgeSystemTests", dependencies: ["BootForgeSystem"]),
     ]
 )

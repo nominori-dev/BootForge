@@ -16,26 +16,34 @@ final class FakeSystem: SystemOperations, @unchecked Sendable {
         FileEntry(relativePath: "sources/install.wim", size: 6_000_000_000),
     ]
     var canSplitWim = true
+    var openMount: URL?
+    var ejectFailures = 0
+    var onCopy: @Sendable () -> Void = {}
 
     func externalWholeDisks() async throws -> [String] { [record.deviceIdentifier] }
     func diskRecord(_ id: String) async throws -> DiskRecord { record }
     func startupWholeDisks() async throws -> Set<String> { ["disk0"] }
+    func existingMount(of image: URL) async throws -> URL? { openMount }
     func attachImage(_ image: URL) async throws -> URL { log("attach"); return URL(fileURLWithPath: "/Volumes/ISO") }
-    func detachImage(_ mountPoint: URL) async throws { log("detach") }
+    func detachImage(_ mountPoint: URL) async throws { try Task.checkCancellation(); log("detach") }
     func listFiles(at root: URL) async throws -> [FileEntry] { files }
     func eraseDisk(_ id: String, label: String, scheme: PartitionScheme) async throws { log("erase \(id) \(label) \(scheme.diskutilName)") }
     func mountedVolume(onDisk id: String, label: String) async throws -> URL { URL(fileURLWithPath: "/Volumes/\(label)") }
-    func copyFile(from: URL, to: URL, progress: @escaping @Sendable (Int64) -> Void) async throws { log("copy \(from.lastPathComponent)") }
+    func copyFile(from: URL, to: URL, progress: @escaping @Sendable (Int64) -> Void) async throws { log("copy \(from.lastPathComponent)"); onCopy() }
     func splitWim(from: URL, to: URL, partSizeMB: Int) async throws { log("split \(to.lastPathComponent)") }
-    func ejectDisk(_ id: String) async throws { log("eject \(id)") }
+    func ejectDisk(_ id: String) async throws {
+        log("eject \(id)")
+        if ejectFailures > 0 { ejectFailures -= 1; throw CocoaError(.fileWriteUnknown) }
+    }
 }
 
 struct FlasherTests {
-    let disk = ExternalDisk(id: "disk4", name: "Stick", size: 32_000_000_000, busProtocol: "USB", registryName: "")
+    let disk = ExternalDisk(id: "disk4", name: "Stick", size: 32_000_000_000, busProtocol: "USB", registryName: "", registryEntryID: 1)
 
-    func run(_ system: FakeSystem, label: String = "win11") async throws {
+    @discardableResult
+    func run(_ system: FakeSystem, label: String = "win11") async throws -> FlashOutcome {
         let request = FlashRequest(image: URL(fileURLWithPath: "/tmp/win.iso"), disk: disk, scheme: .mbr, label: label)
-        try await Flasher(system: system).run(request) { _ in }
+        return try await Flasher(system: system, ejectRetryDelay: .zero).run(request) { _ in }
     }
 
     @Test func writesInSafeOrder() async throws {
@@ -51,6 +59,35 @@ struct FlasherTests {
         await #expect(throws: FlashError.driveChanged) { try await run(system) }
         #expect(!system.calls.contains { $0.hasPrefix("erase") })
         #expect(system.calls.last == "detach")
+    }
+
+    @Test func neverErasesIdenticalReplacementDrive() async {
+        let system = FakeSystem()
+        system.record.registryEntryID = 2   // same model, size and BSD name; different stick
+        await #expect(throws: FlashError.driveChanged) { try await run(system) }
+        #expect(!system.calls.contains { $0.hasPrefix("erase") })
+    }
+
+    @Test func stoppingStillDetachesImage() async {
+        let system = FakeSystem()
+        system.onCopy = { withUnsafeCurrentTask { $0?.cancel() } }
+        let job = Task { try await run(system) }
+        await #expect(throws: CancellationError.self) { try await job.value }
+        #expect(system.calls == ["attach", "erase disk4 WIN11 MBRFormat", "copy bootx64.efi", "detach"])
+    }
+
+    @Test func leavesImageOpenedByUserMounted() async throws {
+        let system = FakeSystem()
+        system.openMount = URL(fileURLWithPath: "/Volumes/ISO")
+        try await run(system)
+        #expect(!system.calls.contains("attach") && !system.calls.contains("detach"))
+    }
+
+    @Test(arguments: [(0, FlashOutcome.ejected), (1, .ejected), (2, .needsManualEject)])
+    func busyDriveIsNotAFailedWrite(failures: Int, expected: FlashOutcome) async throws {
+        let system = FakeSystem()
+        system.ejectFailures = failures
+        #expect(try await run(system) == expected)
     }
 
     @Test func neverErasesNonWindowsImage() async {
@@ -70,7 +107,7 @@ struct FlasherTests {
     @Test func neverErasesDriveThatIsTooSmall() async {
         let system = FakeSystem()
         system.record.size = 6_000_000_000   // image needs ~6 GB, 95% of this drive is less
-        let small = ExternalDisk(id: "disk4", name: "Stick", size: 6_000_000_000, busProtocol: "USB", registryName: "")
+        let small = ExternalDisk(id: "disk4", name: "Stick", size: 6_000_000_000, busProtocol: "USB", registryName: "", registryEntryID: 1)
         let request = FlashRequest(image: URL(fileURLWithPath: "/tmp/win.iso"), disk: small, scheme: .mbr, label: "W")
         await #expect(throws: FlashError.driveTooSmall(needed: 6_000_002_000, available: 6_000_000_000)) {
             try await Flasher(system: system).run(request) { _ in }

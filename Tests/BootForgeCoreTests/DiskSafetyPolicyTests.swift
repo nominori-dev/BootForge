@@ -21,6 +21,11 @@ struct DiskSafetyPolicyTests {
         #expect(DiskSafetyPolicy.evaluate(usb, startupDisks: ["disk4"]) == .failure(.startupDisk))
     }
 
+    @Test func rejectsDiskWithoutIdentity() {
+        var r = usb; r.registryEntryID = nil
+        #expect(DiskSafetyPolicy.evaluate(r, startupDisks: []) == .failure(.unidentified))
+    }
+
     @Test func rejectsPartitionsAndDiskImages() {
         var r = usb; r.wholeDisk = false
         #expect(DiskSafetyPolicy.evaluate(r, startupDisks: []) == .failure(.notWholeDisk))

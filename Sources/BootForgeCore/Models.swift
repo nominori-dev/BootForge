@@ -8,10 +8,13 @@ public struct ExternalDisk: Identifiable, Hashable, Sendable {
     public let size: Int64           // Bytes
     public let busProtocol: String   // "USB" or "Secure Digital"
     public let registryName: String  // IORegistry entry name
+    public let registryEntryID: UInt64  // Unique per connection: tells identical models apart
 
-    public init(id: String, name: String, size: Int64, busProtocol: String, registryName: String) {
+    public init(id: String, name: String, size: Int64, busProtocol: String, registryName: String,
+                registryEntryID: UInt64) {
         self.id = id; self.name = name; self.size = size
         self.busProtocol = busProtocol; self.registryName = registryName
+        self.registryEntryID = registryEntryID
     }
 
     public var formattedSize: String {
@@ -61,6 +64,8 @@ public struct DiskRecord: Decodable, Sendable {
     public var ejectable: Bool?
     public var writableMedia: Bool?
     public var ioRegistryEntryName: String?
+    /// Not part of diskutil's output (so not in `CodingKeys`); the System layer fills it in.
+    public var registryEntryID: UInt64?
 
     enum CodingKeys: String, CodingKey {
         case deviceIdentifier = "DeviceIdentifier", mediaName = "MediaName", size = "Size"
@@ -73,11 +78,13 @@ public struct DiskRecord: Decodable, Sendable {
     public init(deviceIdentifier: String, mediaName: String? = nil, size: Int64, wholeDisk: Bool = true,
                 internal: Bool = false, osInternalMedia: Bool? = false, virtualOrPhysical: String? = "Physical",
                 busProtocol: String? = "USB", removableMedia: Bool? = true, ejectable: Bool? = true,
-                writableMedia: Bool? = true, ioRegistryEntryName: String? = nil) {
+                writableMedia: Bool? = true, ioRegistryEntryName: String? = nil,
+                registryEntryID: UInt64? = 1) {
         self.deviceIdentifier = deviceIdentifier; self.mediaName = mediaName; self.size = size
         self.wholeDisk = wholeDisk; self.internal = `internal`; self.osInternalMedia = osInternalMedia
         self.virtualOrPhysical = virtualOrPhysical; self.busProtocol = busProtocol
         self.removableMedia = removableMedia; self.ejectable = ejectable
         self.writableMedia = writableMedia; self.ioRegistryEntryName = ioRegistryEntryName
+        self.registryEntryID = registryEntryID
     }
 }

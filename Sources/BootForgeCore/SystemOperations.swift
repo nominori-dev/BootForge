@@ -9,6 +9,8 @@ public protocol SystemOperations: Sendable {
     /// Whole disks that back the running system volume — never eligible.
     func startupWholeDisks() async throws -> Set<String>
 
+    /// Mount point of the image if it is already open, e.g. in Finder. It can't be attached twice.
+    func existingMount(of image: URL) async throws -> URL?
     /// Attaches the image read-only, hidden from Finder. Returns its mount point.
     func attachImage(_ image: URL) async throws -> URL
     func detachImage(_ mountPoint: URL) async throws

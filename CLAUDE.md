@@ -30,10 +30,12 @@ Any new rule about *what* is allowed belongs in Core and needs a test.
   bus = USB or Secure Digital, not the startup disk, 4 GB – 2 TB. Never widen this casually
   (e.g. Thunderbolt/NVMe external SSDs are deliberately excluded).
 - `Flasher` must do every check that can fail **before** `eraseDisk`, and must call
-  `DiskScanner.reverify` (fingerprint: id, name, size, bus, IORegistry name) immediately before it.
+  `DiskScanner.reverify` (fingerprint: id, name, size, bus, IORegistry name and entry ID) immediately before it.
   `FlasherTests` guard this ordering — keep them green.
 - UX double check: the acknowledgement toggle (reset whenever drive or image changes) **and** a
   destructive confirmation alert with Cancel as the default. Stopping or quitting mid-write asks too.
+- `existingMount`/attach: reuse an ISO the user already has open and never detach it. Attach, detach and
+  eject run in their own tasks so that Stop can't cancel the cleanup.
 - Never run commands through a shell; `Shell.run` passes argv directly.
 - No root / privileged helper: macOS lets the console user erase external drives with diskutil.
   Not sandboxed (diskutil can't run in the App Sandbox) → distribute via Developer ID + notarization,

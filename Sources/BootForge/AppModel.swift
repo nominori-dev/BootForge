@@ -8,7 +8,7 @@ final class AppModel {
     enum Phase: Equatable {
         case idle
         case running(FlashProgress)
-        case finished
+        case finished(FlashOutcome)
         case failed(String)
     }
 
@@ -44,7 +44,10 @@ final class AppModel {
 
     func refresh() async {
         guard !isRunning else { return }   // the drive list must not shift under a running write
+        let previous = selectedDisk
         disks = (try? await scanner.scan()) ?? []
+        // The same name (disk4) can now be a different drive; the acknowledgement was not for that one.
+        if selectedDisk != previous { acknowledged = false }
         if selectedDisk == nil { selectedDiskID = disks.count == 1 ? disks.first?.id : nil }
     }
 
@@ -57,20 +60,28 @@ final class AppModel {
         }
     }
 
-    /// Call only after the user confirmed the erase dialog.
-    func start() {
-        guard canStart, let disk = selectedDisk, let imageURL else { return }
+    /// Call only after the user confirmed the erase dialog, with the exact drive that dialog named.
+    func start(_ disk: ExternalDisk) {
+        guard !isRunning, let imageURL else { return }
+        guard canStart, selectedDisk == disk else {
+            phase = .failed(FlashError.driveChanged.localizedDescription)
+            return
+        }
         let request = FlashRequest(image: imageURL, disk: disk, scheme: scheme, label: label)
         acknowledged = false
         phase = .running(.init(stage: .checkingImage, fraction: nil))
         job = Task {
+            // A write can take a long time unattended; idle sleep could cut power to the drive.
+            let activity = ProcessInfo.processInfo.beginActivity(
+                options: [.userInitiated, .idleSystemSleepDisabled], reason: "Writing a USB drive")
+            defer { ProcessInfo.processInfo.endActivity(activity) }
             do {
-                try await flasher.run(request) { progress in
+                let outcome = try await flasher.run(request) { progress in
                     Task { @MainActor [weak self] in
                         if case .running = self?.phase { self?.phase = .running(progress) }
                     }
                 }
-                phase = .finished
+                phase = .finished(outcome)
             } catch is CancellationError {
                 phase = .failed("Writing was stopped. The drive is incomplete; write it again before using it.")
             } catch {
@@ -82,5 +93,12 @@ final class AppModel {
     }
 
     func cancel() { job?.cancel() }
+
+    /// Stops the write and returns once its tools have exited and the image is detached.
+    func cancelAndWait() async {
+        job?.cancel()
+        await job?.value
+    }
+
     func dismissResult() { phase = .idle }
 }

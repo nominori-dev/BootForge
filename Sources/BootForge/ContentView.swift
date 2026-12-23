@@ -6,6 +6,8 @@ struct ContentView: View {
     @Bindable var model: AppModel
     @State private var choosingImage = false
     @State private var confirmingErase = false
+    /// The drive the erase alert names. Fixed when the alert opens, whatever happens to the list meanwhile.
+    @State private var diskToErase: ExternalDisk?
     @State private var confirmingStop = false
 
     var body: some View {
@@ -30,9 +32,9 @@ struct ContentView: View {
         .fileImporter(isPresented: $choosingImage, allowedContentTypes: [.isoImage]) { result in
             if case .success(let url) = result { model.imageURL = url }
         }
-        .alert(eraseTitle, isPresented: $confirmingErase, presenting: model.selectedDisk) { _ in
+        .alert(eraseTitle, isPresented: $confirmingErase, presenting: diskToErase) { disk in
             Button("Cancel", role: .cancel) {}
-            Button("Erase and Write", role: .destructive) { model.start() }
+            Button("Erase and Write", role: .destructive) { model.start(disk) }
         } message: { disk in
             Text("All data on “\(disk.name)” (\(disk.formattedSize), \(disk.id)) will be permanently erased and replaced with the contents of “\(model.imageURL?.lastPathComponent ?? "")”. This can’t be undone.")
         }
@@ -69,7 +71,7 @@ struct ContentView: View {
         } header: {
             Text("Drive")
         } footer: {
-            Text("Only external USB drives and SD cards are shown. Internal disks and the startup disk are never listed.")
+            Text("Only external USB drives are shown, including SD cards in a USB reader. Internal disks and the startup disk are never listed.")
                 .foregroundStyle(.secondary)
         }
     }
@@ -117,7 +119,10 @@ struct ContentView: View {
                 Text("BootForge is not affiliated with Microsoft. Use only images you are licensed to install.")
                     .font(.caption).foregroundStyle(.secondary)
                 Spacer()
-                Button("Write…") { confirmingErase = true }
+                Button("Write…") {
+                    diskToErase = model.selectedDisk
+                    confirmingErase = true
+                }
                     .keyboardShortcut(.defaultAction)
                     .disabled(!model.canStart)
             }
@@ -128,7 +133,7 @@ struct ContentView: View {
     // MARK: Text
 
     private var eraseTitle: String {
-        "Erase “\(model.selectedDisk?.name ?? "drive")”?"
+        "Erase “\(diskToErase?.name ?? "drive")”?"
     }
 
     private var resultShown: Binding<Bool> {
@@ -138,12 +143,13 @@ struct ContentView: View {
     }
 
     private var resultTitle: String {
-        model.phase == .finished ? "Your drive is ready" : "The drive couldn’t be written"
+        if case .finished = model.phase { "Your drive is ready" } else { "The drive couldn’t be written" }
     }
 
     private var resultMessage: String {
         switch model.phase {
-        case .finished: "The drive was ejected and can be removed."
+        case .finished(.ejected): "The drive was ejected and can be removed."
+        case .finished(.needsManualEject): "All files were written, but the drive is still in use. Eject it in Finder before you unplug it."
         case .failed(let message): message
         default: ""
         }

@@ -14,37 +14,19 @@ public struct CommandError: LocalizedError {
 enum Shell {
     @discardableResult
     static func run(_ executable: String, _ arguments: [String]) async throws -> Data {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: executable)
-        process.arguments = arguments
-        let stdout = Pipe(), stderr = Pipe()
-        process.standardOutput = stdout
-        process.standardError = stderr
-        let out = Buffer(), err = Buffer()
-        stdout.fileHandleForReading.readabilityHandler = { out.append($0.availableData) }
-        stderr.fileHandleForReading.readabilityHandler = { err.append($0.availableData) }
-
-        let box = ProcessBox(process)
-        try await withTaskCancellationHandler {
-            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-                process.terminationHandler = { _ in continuation.resume() }
-                do { try process.run() } catch { continuation.resume(throwing: error) }
-            }
+        let command = Command(executable, arguments)
+        let result = try await withTaskCancellationHandler {
+            try await command.run()
         } onCancel: {
-            box.process.terminate()
+            command.cancel()
         }
-        stdout.fileHandleForReading.readabilityHandler = nil
-        stderr.fileHandleForReading.readabilityHandler = nil
-        out.append(stdout.fileHandleForReading.readDataToEndOfFile())
-        err.append(stderr.fileHandleForReading.readDataToEndOfFile())
-
         try Task.checkCancellation()
-        guard process.terminationStatus == 0 else {
-            let message = String(decoding: err.data.isEmpty ? out.data : err.data, as: UTF8.self)
+        guard result.status == 0 else {
             throw CommandError(command: ([executable] + arguments.prefix(1)).joined(separator: " "),
-                               status: process.terminationStatus, output: message)
+                               status: result.status,
+                               output: String(decoding: result.err.isEmpty ? result.out : result.err, as: UTF8.self))
         }
-        return out.data
+        return result.out
     }
 
     static func plist<T: Decodable>(_ type: T.Type, _ executable: String, _ arguments: [String]) async throws -> T {
@@ -52,14 +34,50 @@ enum Shell {
     }
 }
 
-private final class Buffer: @unchecked Sendable {
-    private let lock = NSLock()
-    private var storage = Data()
-    func append(_ data: Data) { lock.withLock { storage.append(data) } }
-    var data: Data { lock.withLock { storage } }
-}
+/// One process launch. `@unchecked Sendable`: launching and cancelling are serialised by `lock`.
+private final class Command: @unchecked Sendable {
+    struct Result: Sendable { let status: Int32; let out: Data; let err: Data }
 
-private final class ProcessBox: @unchecked Sendable {
-    let process: Process
-    init(_ process: Process) { self.process = process }
+    private let process = Process()
+    private let stdout = Pipe(), stderr = Pipe()
+    private let lock = NSLock()
+    private var launched = false
+    private var cancelled = false
+
+    init(_ executable: String, _ arguments: [String]) {
+        process.executableURL = URL(fileURLWithPath: executable)
+        process.arguments = arguments
+        process.standardOutput = stdout
+        process.standardError = stderr
+    }
+
+    /// `Process.terminate()` raises an exception if the process was never launched, hence the flags.
+    func cancel() {
+        lock.withLock {
+            cancelled = true
+            if launched { process.terminate() }
+        }
+    }
+
+    func run() async throws -> Result {
+        try lock.withLock {
+            guard !cancelled else { throw CancellationError() }
+            try process.run()
+            launched = true
+        }
+        // Read each pipe to EOF in exactly one place, off the cooperative thread pool.
+        async let out = Self.readAll(stdout)
+        async let err = Self.readAll(stderr)
+        let (outData, errData) = await (out, err)
+        process.waitUntilExit()
+        return Result(status: process.terminationStatus, out: outData, err: errData)
+    }
+
+    private static func readAll(_ pipe: Pipe) async -> Data {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.global().async {
+                continuation.resume(returning: pipe.fileHandleForReading.readDataToEndOfFile())
+            }
+        }
+    }
 }

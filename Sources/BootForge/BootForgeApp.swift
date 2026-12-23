@@ -6,11 +6,15 @@ import SwiftUI
 struct BootForgeApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var model = AppModel(system: LiveSystem())
+    @Environment(\.openWindow) private var openWindow
 
     var body: some Scene {
         Window("BootForge", id: "main") {
             ContentView(model: model)
-                .onAppear { delegate.model = model }
+                .onAppear {
+                    delegate.model = model
+                    delegate.showWindow = { openWindow(id: "main") }
+                }
         }
         .windowResizability(.contentSize)
         .commands { CommandGroup(replacing: .newItem) {} }
@@ -19,6 +23,7 @@ struct BootForgeApp: App {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     weak var model: AppModel?
+    var showWindow: () -> Void = {}
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)   // needed when launched as a bare executable (swift run)
@@ -47,8 +52,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         alert.addButton(withTitle: "Continue Writing")
         let quit = alert.addButton(withTitle: "Quit")
         quit.hasDestructiveAction = true
-        guard alert.runModal() == .alertSecondButtonReturn else { return .terminateCancel }
-        model.cancel()
-        return .terminateNow
+        guard alert.runModal() == .alertSecondButtonReturn else {
+            showWindow()   // closing the window also leads here; bring back the progress and Stop button
+            return .terminateCancel
+        }
+        // Quit only after diskutil / wimlib have stopped and the image is detached.
+        Task {
+            await model.cancelAndWait()
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
     }
 }

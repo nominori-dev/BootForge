@@ -1,5 +1,7 @@
 import BootForgeCore
+import DiskArbitration
 import Foundation
+import IOKit
 
 /// Production implementation of `SystemOperations`. Thin wrappers only: no decisions are made here.
 /// No root privileges are needed — macOS lets the console user erase external drives.
@@ -18,7 +20,22 @@ public struct LiveSystem: SystemOperations {
     }
 
     public func diskRecord(_ id: String) async throws -> DiskRecord {
-        try await Shell.plist(DiskRecord.self, Self.diskutil, ["info", "-plist", id])
+        let entryID = Self.registryEntryID(id)
+        var record = try await Shell.plist(DiskRecord.self, Self.diskutil, ["info", "-plist", id])
+        // Read on both sides of diskutil: if the media was swapped in between, leave the identity empty.
+        record.registryEntryID = entryID == Self.registryEntryID(id) ? entryID : nil
+        return record
+    }
+
+    /// The kernel's ID for this attachment of the media. Never reused until restart, unlike "disk4".
+    private static func registryEntryID(_ id: String) -> UInt64? {
+        guard let session = DASessionCreate(kCFAllocatorDefault),
+              let disk = DADiskCreateFromBSDName(kCFAllocatorDefault, session, id) else { return nil }
+        let media = DADiskCopyIOMedia(disk)
+        guard media != IO_OBJECT_NULL else { return nil }
+        defer { IOObjectRelease(media) }
+        var entryID: UInt64 = 0
+        return IORegistryEntryGetRegistryEntryID(media, &entryID) == KERN_SUCCESS ? entryID : nil
     }
 
     public func startupWholeDisks() async throws -> Set<String> {
@@ -59,8 +76,21 @@ public struct LiveSystem: SystemOperations {
 
     // MARK: Image
 
+    private struct Entity: Decodable { let mountPoint: String?; enum CodingKeys: String, CodingKey { case mountPoint = "mount-point" } }
+
+    public func existingMount(of image: URL) async throws -> URL? {
+        struct Image: Decodable {
+            let path: String?; let entities: [Entity]?
+            enum CodingKeys: String, CodingKey { case path = "image-path", entities = "system-entities" }
+        }
+        struct Info: Decodable { let images: [Image] }
+        let wanted = image.resolvingSymlinksInPath().path
+        return try await Shell.plist(Info.self, Self.hdiutil, ["info", "-plist"]).images
+            .first { $0.path.map { URL(fileURLWithPath: $0).resolvingSymlinksInPath().path } == wanted }?
+            .entities?.compactMap(\.mountPoint).first.map { URL(fileURLWithPath: $0) }
+    }
+
     public func attachImage(_ image: URL) async throws -> URL {
-        struct Entity: Decodable { let mountPoint: String?; enum CodingKeys: String, CodingKey { case mountPoint = "mount-point" } }
         struct Result: Decodable { let entities: [Entity]; enum CodingKeys: String, CodingKey { case entities = "system-entities" } }
         let result = try await Shell.plist(Result.self, Self.hdiutil,
                                            ["attach", "-readonly", "-nobrowse", "-noautoopen", "-plist", image.path])
@@ -82,7 +112,12 @@ public struct LiveSystem: SystemOperations {
 
     private static func enumerateFiles(at root: URL) throws -> [FileEntry] {
         let keys: [URLResourceKey] = [.isRegularFileKey, .fileSizeKey]
-        guard let enumerator = FileManager.default.enumerator(at: root, includingPropertiesForKeys: keys) else { return [] }
+        // Without a handler, unreadable folders are skipped silently and the drive would be incomplete.
+        var failure: Error?
+        guard let enumerator = FileManager.default.enumerator(at: root, includingPropertiesForKeys: keys, errorHandler: {
+            failure = $1
+            return false
+        }) else { throw CocoaError(.fileReadUnknown) }
         let base = root.standardizedFileURL.path + "/"
         var files: [FileEntry] = []
         for case let url as URL in enumerator {
@@ -91,6 +126,7 @@ public struct LiveSystem: SystemOperations {
             files.append(FileEntry(relativePath: String(url.standardizedFileURL.path.dropFirst(base.count)),
                                    size: Int64(values.fileSize ?? 0)))
         }
+        if let failure { throw failure }
         return files
     }
 

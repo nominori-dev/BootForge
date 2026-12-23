@@ -2,7 +2,7 @@ import Foundation
 
 public enum DiskRejection: Error, Equatable, Sendable {
     case notWholeDisk, internalDisk, virtualDisk, unsupportedBus(String), notRemovable
-    case readOnly, startupDisk, unsupportedSize
+    case readOnly, startupDisk, unsupportedSize, unidentified
 }
 
 /// Decides which disks BootForge may ever offer for erasing. Deliberately conservative:
@@ -24,12 +24,14 @@ public enum DiskSafetyPolicy {
         guard r.writableMedia != false else { return .failure(.readOnly) }
         guard !startupDisks.contains(r.deviceIdentifier) else { return .failure(.startupDisk) }
         guard (minimumSize...maximumSize).contains(r.size) else { return .failure(.unsupportedSize) }
+        guard let entryID = r.registryEntryID else { return .failure(.unidentified) }
         return .success(ExternalDisk(
             id: r.deviceIdentifier,
             name: r.mediaName?.trimmingCharacters(in: .whitespaces).nonEmpty ?? "USB Drive",
             size: r.size,
             busProtocol: bus,
-            registryName: r.ioRegistryEntryName ?? ""))
+            registryName: r.ioRegistryEntryName ?? "",
+            registryEntryID: entryID))
     }
 }
 

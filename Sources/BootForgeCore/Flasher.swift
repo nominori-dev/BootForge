@@ -25,31 +25,47 @@ public struct FlashProgress: Sendable, Equatable {
     public init(stage: FlashStage, fraction: Double?) { self.stage = stage; self.fraction = fraction }
 }
 
+/// The drive was written completely in both cases.
+public enum FlashOutcome: Sendable, Equatable { case ejected, needsManualEject }
+
 /// Orchestrates one write. Order matters for safety: everything that can fail without
 /// touching the drive (image checks, size checks, identity re-check) runs before the erase.
 public struct Flasher: Sendable {
     public static let wimPartSizeMB = 3800
     let system: any SystemOperations
+    let ejectRetryDelay: Duration
 
-    public init(system: any SystemOperations) { self.system = system }
+    public init(system: any SystemOperations, ejectRetryDelay: Duration = .seconds(3)) {
+        self.system = system
+        self.ejectRetryDelay = ejectRetryDelay
+    }
 
-    public func run(_ request: FlashRequest, progress: @escaping @Sendable (FlashProgress) -> Void) async throws {
+    @discardableResult
+    public func run(_ request: FlashRequest, progress: @escaping @Sendable (FlashProgress) -> Void) async throws -> FlashOutcome {
         let label = VolumeLabel.sanitize(request.label)
         guard !label.isEmpty else { throw FlashError.invalidLabel }
 
         progress(.init(stage: .checkingImage, fraction: nil))
-        let mount = try await system.attachImage(request.image)
-        do {
-            try await write(request, label: label, from: mount, progress: progress)
-            try? await system.detachImage(mount)
-        } catch {
-            try? await system.detachImage(mount)
-            throw error
+        // An image the user already has open is used as is, and left open afterwards.
+        if let mount = try await system.existingMount(of: request.image) {
+            return try await write(request, label: label, from: mount, progress: progress)
         }
+        // Attach and detach run in their own tasks, which Stop doesn't cancel: the image must never stay mounted.
+        let system = self.system
+        let mount = try await Task { try await system.attachImage(request.image) }.value
+        let result: Result<FlashOutcome, Error>
+        do {
+            result = .success(try await write(request, label: label, from: mount, progress: progress))
+        } catch {
+            result = .failure(error)
+        }
+        await Task { try? await system.detachImage(mount) }.value
+        return try result.get()
     }
 
     private func write(_ request: FlashRequest, label: String, from mount: URL,
-                       progress: @escaping @Sendable (FlashProgress) -> Void) async throws {
+                       progress: @escaping @Sendable (FlashProgress) -> Void) async throws -> FlashOutcome {
+        try Task.checkCancellation()
         let layout = try WindowsMediaInspector.inspect(try await system.listFiles(at: mount))
         if layout.wimToSplit != nil, !system.canSplitWim { throw FlashError.wimSplitterMissing }
         let usable = request.disk.size * 95 / 100   // headroom for partition table and FAT
@@ -87,6 +103,16 @@ public struct Flasher: Sendable {
         }
 
         progress(.init(stage: .ejecting, fraction: 1))
-        try await system.ejectDisk(request.disk.id)
+        return await eject(request.disk.id) ? .ejected : .needsManualEject
+    }
+
+    /// All data is written by now, so a busy volume (e.g. Spotlight) is not a failed write. Not cancellable.
+    private func eject(_ id: String) async -> Bool {
+        let system = self.system, delay = ejectRetryDelay
+        return await Task {
+            if (try? await system.ejectDisk(id)) != nil { return true }
+            try? await Task.sleep(for: delay)
+            return (try? await system.ejectDisk(id)) != nil
+        }.value
     }
 }
