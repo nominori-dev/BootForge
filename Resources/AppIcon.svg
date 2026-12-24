@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>BootForge</title>
+  <defs>
+    <linearGradient id="forge" gradientUnits="userSpaceOnUse" x1="512" y1="100" x2="512" y2="924"><stop offset="0" stop-color="#FFB238"/><stop offset="1" stop-color="#EE3F1C"/></linearGradient>
+    <linearGradient id="body" gradientUnits="userSpaceOnUse" x1="512" y1="360" x2="512" y2="810"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#FFEFE2"/></linearGradient>
+    <linearGradient id="metal" gradientUnits="userSpaceOnUse" x1="512" y1="210" x2="512" y2="380"><stop offset="0" stop-color="#F3F4F7"/><stop offset="1" stop-color="#C3C8D2"/></linearGradient>
+    <linearGradient id="bolt" gradientUnits="userSpaceOnUse" x1="512" y1="430" x2="512" y2="740"><stop offset="0" stop-color="#FF9A1F"/><stop offset="1" stop-color="#E93A17"/></linearGradient>
+  </defs>
+  <path fill="url(#forge)" d="M383.41 100.00L640.59 100.00C722.19 100.00 763.00 100.00 806.92 113.89C854.88 131.34 892.66 169.12 910.11 217.08C924.00 261.00 924.00 301.81 924.00 383.41L924.00 640.59C924.00 722.19 924.00 763.00 910.11 806.92C892.66 854.88 854.88 892.66 806.92 910.11C763.00 924.00 722.19 924.00 640.59 924.00L383.41 924.00C301.81 924.00 261.00 924.00 217.08 910.11C169.12 892.66 131.34 854.88 113.89 806.92C100.00 763.00 100.00 722.19 100.00 640.59L100.00 383.41C100.00 301.81 100.00 261.00 113.89 217.08C131.34 169.12 169.12 131.34 217.08 113.89C261.00 100.00 301.81 100.00 383.41 100.00Z"/>
+  <rect x="410" y="196" width="204" height="190" rx="24" fill="url(#metal)"/>
+  <rect x="450" y="250" width="42" height="42" rx="8" fill="#7A3A26"/>
+  <rect x="532" y="250" width="42" height="42" rx="8" fill="#7A3A26"/>
+  <rect x="357" y="346" width="310" height="482" rx="74" fill="url(#body)"/>
+  <path fill="url(#bolt)" stroke="url(#bolt)" stroke-width="18.0" stroke-linejoin="round" d="M534.0 410.0L420.0 582.0L500.0 582.0L486.0 710.0L604.0 530.0L522.0 530.0Z"/>
+  <rect x="407" y="746" width="210" height="28" rx="14" fill="#E93A17" fill-opacity="0.2"/>
+  <rect x="407" y="746" width="140" height="28" rx="14" fill="#E93A17"/>
+</svg>

@@ -59,7 +59,15 @@ Single-window utility (`Window` scene, quits on last window close), grouped `For
 destructive buttons marked `role: .destructive`, Cancel as default, SF Symbols with accessibility labels,
 typographic quotes and ellipses in UI strings ("Write…", "Choose…").
 
+## Icon
+
+`Resources/AppIcon.svg` is the master (1024 pt canvas, 824 pt tile). After editing it, run
+`swift scripts/make-icon.swift` to regenerate `AppIcon.icns` (app) and `AppIcon.png` (docs without SVG support).
+Colours: forge gradient `#FFB238` → `#EE3F1C`, white stick. Never add the USB trident or Windows logo (trademarks).
+
+README images are in `docs/images`: `banner.png` (made from the icon) and `window.png` (a real screenshot; replace it when the UI changes).
+
 ## Not done yet
 
-App icon, Developer ID signing + notarization, localisation, manual end-to-end test on real hardware,
+Developer ID signing + notarization, localisation, manual end-to-end test on real hardware,
 license choice (repo is private for now).
