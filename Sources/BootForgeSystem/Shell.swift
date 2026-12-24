@@ -40,6 +40,7 @@ private final class Command: @unchecked Sendable {
 
     private let process = Process()
     private let stdout = Pipe(), stderr = Pipe()
+    private let exited = DispatchGroup()
     private let lock = NSLock()
     private var launched = false
     private var cancelled = false
@@ -62,14 +63,19 @@ private final class Command: @unchecked Sendable {
     func run() async throws -> Result {
         try lock.withLock {
             guard !cancelled else { throw CancellationError() }
-            try process.run()
+            // Not `waitUntilExit()`: off the main thread it can miss the exit and then wait forever.
+            exited.enter()
+            process.terminationHandler = { [exited] _ in exited.leave() }
+            do { try process.run() } catch { exited.leave(); throw error }
             launched = true
         }
         // Read each pipe to EOF in exactly one place, off the cooperative thread pool.
         async let out = Self.readAll(stdout)
         async let err = Self.readAll(stderr)
         let (outData, errData) = await (out, err)
-        process.waitUntilExit()
+        await withCheckedContinuation { continuation in
+            exited.notify(queue: .global()) { continuation.resume() }
+        }
         return Result(status: process.terminationStatus, out: outData, err: errData)
     }
 

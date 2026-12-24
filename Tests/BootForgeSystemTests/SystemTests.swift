@@ -28,6 +28,20 @@ struct SystemTests {
         }
     }
 
+    /// Regression: `Process.waitUntilExit()` sometimes never returned for short commands.
+    @Test(.timeLimit(.minutes(1))) func neverMissesProcessExit() async throws {
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            for _ in 0..<8 {
+                group.addTask { for _ in 0..<50 { try await Shell.run("/usr/bin/true", []) } }
+            }
+            try await group.waitForAll()
+        }
+    }
+
+    @Test func missingToolFails() async {
+        await #expect(throws: (any Error).self) { try await Shell.run("/does/not/exist", []) }
+    }
+
     @Test func reportsFailure() async {
         await #expect(throws: CommandError.self) { try await Shell.run("/bin/ls", ["/does-not-exist"]) }
     }

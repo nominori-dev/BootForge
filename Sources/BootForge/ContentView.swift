@@ -118,6 +118,7 @@ struct ContentView: View {
             } else {
                 Text("BootForge is not affiliated with Microsoft. Use only images you are licensed to install.")
                     .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)   // never truncate the notice
                 Spacer()
                 Button("Write…") {
                     diskToErase = model.selectedDisk
