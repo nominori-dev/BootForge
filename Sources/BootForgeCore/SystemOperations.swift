@@ -16,7 +16,7 @@ public protocol SystemOperations: Sendable {
     func detachImage(_ mountPoint: URL) async throws
     func listFiles(at root: URL) async throws -> [FileEntry]
 
-    func eraseDisk(_ id: String, label: String, scheme: PartitionScheme) async throws
+    func eraseDisk(_ id: String, label: String) async throws
     func mountedVolume(onDisk id: String, label: String) async throws -> URL
     /// Copies one file; `progress` receives the bytes written so far for this file.
     func copyFile(from: URL, to: URL, progress: @escaping @Sendable (Int64) -> Void) async throws

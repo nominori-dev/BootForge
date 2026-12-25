@@ -15,7 +15,6 @@ final class AppModel {
     private(set) var disks: [ExternalDisk] = []
     var selectedDiskID: String? { didSet { if oldValue != selectedDiskID { acknowledged = false } } }
     var imageURL: URL? { didSet { if oldValue != imageURL { acknowledged = false } } }
-    var scheme: PartitionScheme = .mbr
     var label = VolumeLabel.fallback
     /// The user's explicit "I understand this erases the drive" — reset whenever the drive or image changes.
     var acknowledged = false
@@ -67,7 +66,7 @@ final class AppModel {
             phase = .failed(FlashError.driveChanged.localizedDescription)
             return
         }
-        let request = FlashRequest(image: imageURL, disk: disk, scheme: scheme, label: label)
+        let request = FlashRequest(image: imageURL, disk: disk, label: label)
         acknowledged = false
         phase = .running(.init(stage: .checkingImage, fraction: nil))
         job = Task {

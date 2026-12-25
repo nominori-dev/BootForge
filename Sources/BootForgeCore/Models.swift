@@ -22,24 +22,6 @@ public struct ExternalDisk: Identifiable, Hashable, Sendable {
     }
 }
 
-public enum PartitionScheme: String, CaseIterable, Identifiable, Sendable {
-    case mbr, gpt
-    public var id: String { rawValue }
-    public var title: String {
-        switch self {
-        case .mbr: "MBR (recommended)"
-        case .gpt: "GPT"
-        }
-    }
-    /// Value passed to `diskutil eraseDisk`.
-    public var diskutilName: String {
-        switch self {
-        case .mbr: "MBRFormat"
-        case .gpt: "GPTFormat"
-        }
-    }
-}
-
 /// A regular file inside the mounted installation image.
 public struct FileEntry: Hashable, Sendable {
     public let relativePath: String

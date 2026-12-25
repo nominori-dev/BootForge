@@ -27,7 +27,7 @@ final class FakeSystem: SystemOperations, @unchecked Sendable {
     func attachImage(_ image: URL) async throws -> URL { log("attach"); return URL(fileURLWithPath: "/Volumes/ISO") }
     func detachImage(_ mountPoint: URL) async throws { try Task.checkCancellation(); log("detach") }
     func listFiles(at root: URL) async throws -> [FileEntry] { files }
-    func eraseDisk(_ id: String, label: String, scheme: PartitionScheme) async throws { log("erase \(id) \(label) \(scheme.diskutilName)") }
+    func eraseDisk(_ id: String, label: String) async throws { log("erase \(id) \(label)") }
     func mountedVolume(onDisk id: String, label: String) async throws -> URL { URL(fileURLWithPath: "/Volumes/\(label)") }
     func copyFile(from: URL, to: URL, progress: @escaping @Sendable (Int64) -> Void) async throws { log("copy \(from.lastPathComponent)"); onCopy() }
     func splitWim(from: URL, to: URL, partSizeMB: Int) async throws { log("split \(to.lastPathComponent)") }
@@ -42,14 +42,14 @@ struct FlasherTests {
 
     @discardableResult
     func run(_ system: FakeSystem, label: String = "win11") async throws -> FlashOutcome {
-        let request = FlashRequest(image: URL(fileURLWithPath: "/tmp/win.iso"), disk: disk, scheme: .mbr, label: label)
+        let request = FlashRequest(image: URL(fileURLWithPath: "/tmp/win.iso"), disk: disk, label: label)
         return try await Flasher(system: system, ejectRetryDelay: .zero).run(request) { _ in }
     }
 
     @Test func writesInSafeOrder() async throws {
         let system = FakeSystem()
         try await run(system)
-        #expect(system.calls == ["attach", "erase disk4 WIN11 MBRFormat", "copy bootx64.efi", "copy boot.wim",
+        #expect(system.calls == ["attach", "erase disk4 WIN11", "copy bootx64.efi", "copy boot.wim",
                                  "split install.swm", "eject disk4", "detach"])
     }
 
@@ -73,7 +73,7 @@ struct FlasherTests {
         system.onCopy = { withUnsafeCurrentTask { $0?.cancel() } }
         let job = Task { try await run(system) }
         await #expect(throws: CancellationError.self) { try await job.value }
-        #expect(system.calls == ["attach", "erase disk4 WIN11 MBRFormat", "copy bootx64.efi", "detach"])
+        #expect(system.calls == ["attach", "erase disk4 WIN11", "copy bootx64.efi", "detach"])
     }
 
     @Test func leavesImageOpenedByUserMounted() async throws {
@@ -108,7 +108,7 @@ struct FlasherTests {
         let system = FakeSystem()
         system.record.size = 6_000_000_000   // image needs ~6 GB, 95% of this drive is less
         let small = ExternalDisk(id: "disk4", name: "Stick", size: 6_000_000_000, busProtocol: "USB", registryName: "", registryEntryID: 1)
-        let request = FlashRequest(image: URL(fileURLWithPath: "/tmp/win.iso"), disk: small, scheme: .mbr, label: "W")
+        let request = FlashRequest(image: URL(fileURLWithPath: "/tmp/win.iso"), disk: small, label: "W")
         await #expect(throws: FlashError.driveTooSmall(needed: 6_000_002_000, available: 6_000_000_000)) {
             try await Flasher(system: system).run(request) { _ in }
         }

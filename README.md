@@ -8,7 +8,7 @@ BootForge is a small native Mac app that turns a Windows installation ISO into a
 Choose a drive, choose your ISO, confirm, and write.
 
 <p align="center">
-  <img src="docs/images/window.png" width="588" alt="The BootForge window with a USB drive selected, the image picker, format options and the erase confirmation switch">
+  <img src="docs/images/window.png" width="588" alt="The BootForge window with the drive list, the image picker, format options and the erase confirmation switch">
 </p>
 
 - **Your Mac's disks stay safe.** Only external USB drives are listed, including SD cards in a USB reader.
@@ -29,8 +29,8 @@ The finished drive is FAT32 and is made for PCs that start with UEFI.
 Finished versions will appear on the [Releases](https://github.com/nominori-dev/BootForge/releases) page.
 
 > [!IMPORTANT]
-> **There is no release yet.** BootForge isn't signed or notarized by Apple, and it hasn't been tested on
-> real hardware from start to finish. Until then, you can build it yourself and try it on a USB drive you can spare.
+> **There is no release yet.** BootForge isn't signed or notarized by Apple, and so far it has only been
+> tested on one real PC. Until then, you can build it yourself and try it on a USB drive you can spare.
 
 ### Build from source
 

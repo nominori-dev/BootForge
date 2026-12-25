@@ -50,6 +50,7 @@ Any new rule about *what* is allowed belongs in Core and needs a test.
 - **No Windows Setup customisation**: no TPM/Secure Boot/RAM bypass, no skipping OOBE, no local/offline
   account tricks, no `autounattend.xml`, no registry edits. Feature requests for these are out of scope.
 - No legacy-BIOS boot code (would mean writing Microsoft's MBR/PBR code). Output is UEFI-bootable FAT32.
+- Always partition as MBR. diskutil's GPT layout puts an empty EFI partition first, which gave “no boot device” on a real PC.
 - Don't use Microsoft logos; mention "Windows" only descriptively, keep the non-affiliation notice.
 - Don't copy code from Rufus (GPLv3) or other projects.
 
@@ -69,5 +70,5 @@ README images are in `docs/images`: `banner.png` (made from the icon) and `windo
 
 ## Not done yet
 
-Developer ID signing + notarization, localisation, manual end-to-end test on real hardware,
+Developer ID signing + notarization, localisation, testing on more PCs (one x64 PC installed fine so far),
 license choice (repo is private for now).

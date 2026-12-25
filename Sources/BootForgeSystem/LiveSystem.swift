@@ -49,8 +49,9 @@ public struct LiveSystem: SystemOperations {
         return disks
     }
 
-    public func eraseDisk(_ id: String, label: String, scheme: PartitionScheme) async throws {
-        try await Shell.run(Self.diskutil, ["eraseDisk", "FAT32", label, scheme.diskutilName, "/dev/\(id)"])
+    /// Always MBR: with GPT, diskutil puts its own empty EFI partition first, and PCs that only look there find no boot device.
+    public func eraseDisk(_ id: String, label: String) async throws {
+        try await Shell.run(Self.diskutil, ["eraseDisk", "FAT32", label, "MBRFormat", "/dev/\(id)"])
     }
 
     public func mountedVolume(onDisk id: String, label: String) async throws -> URL {

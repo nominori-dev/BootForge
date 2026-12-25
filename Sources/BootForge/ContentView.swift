@@ -23,7 +23,7 @@ struct ContentView: View {
                 }
             }
             .formStyle(.grouped)
-            .frame(height: 475)   // fixed size: every section visible, window not resizable (zoom disabled)
+            .frame(height: 439)   // fixed size: every section visible, window not resizable (zoom disabled)
             .disabled(model.isRunning)
 
             footer
@@ -91,9 +91,6 @@ struct ContentView: View {
 
     private var formatSection: some View {
         Section("Format") {
-            Picker("Partition scheme", selection: $model.scheme) {
-                ForEach(PartitionScheme.allCases) { Text($0.title).tag($0) }
-            }
             TextField("Volume label", text: $model.label)
                 .onChange(of: model.label) { _, new in
                     let clean = VolumeLabel.sanitize(new)

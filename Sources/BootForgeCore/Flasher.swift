@@ -3,10 +3,9 @@ import Foundation
 public struct FlashRequest: Sendable {
     public let image: URL
     public let disk: ExternalDisk
-    public let scheme: PartitionScheme
     public let label: String
-    public init(image: URL, disk: ExternalDisk, scheme: PartitionScheme, label: String) {
-        self.image = image; self.disk = disk; self.scheme = scheme; self.label = label
+    public init(image: URL, disk: ExternalDisk, label: String) {
+        self.image = image; self.disk = disk; self.label = label
     }
 }
 
@@ -79,7 +78,7 @@ public struct Flasher: Sendable {
 
         // ---- Point of no return: the drive is erased from here on. ----
         progress(.init(stage: .erasing, fraction: nil))
-        try await system.eraseDisk(request.disk.id, label: label, scheme: request.scheme)
+        try await system.eraseDisk(request.disk.id, label: label)
         let volume = try await system.mountedVolume(onDisk: request.disk.id, label: label)
 
         let total = Double(max(layout.totalBytes, 1))
