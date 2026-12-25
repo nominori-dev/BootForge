@@ -71,5 +71,6 @@ README images are in `docs/images`: `banner.png` (made from the icon) and `windo
 
 ## Not done yet
 
-Developer ID signing + notarization, localisation, testing on more PCs (one x64 PC installed fine so far),
-making the repo public (private for now).
+Developer ID signing + notarization, localisation, testing on more PCs (one x64 PC installed fine so far).
+
+The repo is public: commit as `nominori-dev` with the GitHub noreply address, never a personal name or email.
