@@ -53,6 +53,7 @@ Any new rule about *what* is allowed belongs in Core and needs a test.
 - Always partition as MBR. diskutil's GPT layout puts an empty EFI partition first, which gave “no boot device” on a real PC.
 - Don't use Microsoft logos; mention "Windows" only descriptively, keep the non-affiliation notice.
 - Don't copy code from Rufus (GPLv3) or other projects.
+- BootForge is MIT licensed: don't add GPL code or link GPL libraries.
 
 ## Apple HIG notes
 
@@ -71,4 +72,4 @@ README images are in `docs/images`: `banner.png` (made from the icon) and `windo
 ## Not done yet
 
 Developer ID signing + notarization, localisation, testing on more PCs (one x64 PC installed fine so far),
-license choice (repo is private for now).
+making the repo public (private for now).

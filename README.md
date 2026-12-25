@@ -41,6 +41,10 @@ You need macOS 14 or later and Swift 6, from Xcode or the Command Line Tools.
 ./scripts/test.sh        # runs the tests
 ```
 
+## License
+
+BootForge is available under the [MIT License](LICENSE). It covers BootForge's own code, not Windows or your ISO.
+
 ---
 
 <sub>BootForge is not affiliated with or endorsed by Microsoft. Windows is a trademark of Microsoft Corporation.
