@@ -17,8 +17,29 @@ struct BootForgeApp: App {
                 }
         }
         .windowResizability(.contentSize)
-        .commands { CommandGroup(replacing: .newItem) {} }
+        .commands {
+            CommandGroup(replacing: .newItem) {}
+            CommandGroup(replacing: .appInfo) {
+                Button("About BootForge") { showAboutPanel() }
+            }
+        }
     }
+}
+
+/// The standard About panel, with the author and a link to the source code.
+@MainActor private func showAboutPanel() {
+    let centered = NSMutableParagraphStyle()
+    centered.alignment = .center
+    let style: [NSAttributedString.Key: Any] = [
+        .font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize),
+        .foregroundColor: NSColor.labelColor,
+        .paragraphStyle: centered,
+    ]
+    let credits = NSMutableAttributedString(string: "Made by nominori-dev\n", attributes: style)
+    credits.append(NSAttributedString(
+        string: "github.com/nominori-dev/BootForge",
+        attributes: style.merging([.link: URL(string: "https://github.com/nominori-dev/BootForge")!]) { $1 }))
+    NSApp.orderFrontStandardAboutPanel(options: [.credits: credits])
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {

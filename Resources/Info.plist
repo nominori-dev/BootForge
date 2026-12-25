@@ -4,7 +4,7 @@
 <dict>
     <key>CFBundleName</key><string>BootForge</string>
     <key>CFBundleDisplayName</key><string>BootForge</string>
-    <key>CFBundleIdentifier</key><string>dev.bootforge.BootForge</string>
+    <key>CFBundleIdentifier</key><string>io.github.nominori-dev.BootForge</string>
     <key>CFBundleExecutable</key><string>BootForge</string>
     <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundlePackageType</key><string>APPL</string>
