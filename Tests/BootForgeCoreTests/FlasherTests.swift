@@ -30,7 +30,10 @@ final class FakeSystem: SystemOperations, @unchecked Sendable {
     func eraseDisk(_ id: String, label: String) async throws { log("erase \(id) \(label)") }
     func mountedVolume(onDisk id: String, label: String) async throws -> URL { URL(fileURLWithPath: "/Volumes/\(label)") }
     func copyFile(from: URL, to: URL, progress: @escaping @Sendable (Int64) -> Void) async throws { log("copy \(from.lastPathComponent)"); onCopy() }
-    func splitWim(from: URL, to: URL, partSizeMB: Int) async throws { log("split \(to.lastPathComponent)") }
+    func splitWim(from: URL, to: URL, partSizeMB: Int, progress: @escaping @Sendable (Int64) -> Void) async throws {
+        log("split \(to.lastPathComponent)")
+        [3_000_000_000, 6_000_000_500].forEach(progress)   // the parts end up slightly larger than the original
+    }
     func ejectDisk(_ id: String) async throws {
         log("eject \(id)")
         if ejectFailures > 0 { ejectFailures -= 1; throw CocoaError(.fileWriteUnknown) }
@@ -51,6 +54,16 @@ struct FlasherTests {
         try await run(system)
         #expect(system.calls == ["attach", "erase disk4 WIN11", "copy bootx64.efi", "copy boot.wim",
                                  "split install.swm", "eject disk4", "detach"])
+    }
+
+    @Test func reportsProgressWhileSplitting() async throws {
+        let (updates, continuation) = AsyncStream.makeStream(of: FlashProgress.self)
+        let request = FlashRequest(image: URL(fileURLWithPath: "/tmp/win.iso"), disk: disk, label: "W")
+        try await Flasher(system: FakeSystem(), ejectRetryDelay: .zero).run(request) { continuation.yield($0) }
+        continuation.finish()
+        var fractions: [Double] = []
+        for await update in updates where update.stage == .splitting { fractions.append(try #require(update.fraction)) }
+        #expect(fractions == [2_000 / 6_000_002_000, 3_000_002_000 / 6_000_002_000, 1])
     }
 
     @Test func neverErasesWhenDriveChanged() async {

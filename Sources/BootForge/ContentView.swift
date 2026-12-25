@@ -104,7 +104,15 @@ struct ContentView: View {
         HStack(spacing: 12) {
             if case .running(let progress) = model.phase {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(progress.stage.rawValue).font(.callout)
+                    HStack {
+                        Text(progress.stage.rawValue)
+                        Spacer()
+                        if let fraction = progress.fraction {
+                            Text(fraction, format: .percent.precision(.fractionLength(0))).monospacedDigit()
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .font(.callout)
                     if let fraction = progress.fraction {
                         ProgressView(value: fraction)
                     } else {

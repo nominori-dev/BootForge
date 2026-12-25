@@ -21,6 +21,7 @@ public protocol SystemOperations: Sendable {
     /// Copies one file; `progress` receives the bytes written so far for this file.
     func copyFile(from: URL, to: URL, progress: @escaping @Sendable (Int64) -> Void) async throws
     var canSplitWim: Bool { get }
-    func splitWim(from: URL, to: URL, partSizeMB: Int) async throws
+    /// Splits into `to`, `…2.swm`, `…3.swm` and so on; `progress` receives the bytes written so far for all parts.
+    func splitWim(from: URL, to: URL, partSizeMB: Int, progress: @escaping @Sendable (Int64) -> Void) async throws
     func ejectDisk(_ id: String) async throws
 }

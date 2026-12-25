@@ -61,6 +61,19 @@ struct SystemTests {
         await #expect(throws: (any Error).self) { try await LiveSystem().listFiles(at: root) }
     }
 
+    @Test func addsUpWimPartsOnly() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appending(path: UUID().uuidString)
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: root) }
+        let first = root.appending(path: "install.swm")
+        #expect(LiveSystem.sizeOfParts(first) == 0)
+        for (name, size) in [("install.swm", 5), ("install2.swm", 7), ("install3.swm", 1), ("boot.wim", 100)] {
+            try Data(count: size).write(to: root.appending(path: name))
+        }
+        #expect(LiveSystem.sizeOfParts(first) == 13)
+    }
+
     @Test func findsImageThatIsAlreadyMounted() async throws {
         let fm = FileManager.default
         let root = fm.temporaryDirectory.appending(path: UUID().uuidString)

@@ -149,10 +149,39 @@ public struct LiveSystem: SystemOperations {
 
     public var canSplitWim: Bool { wimlib != nil }
 
-    public func splitWim(from source: URL, to destination: URL, partSizeMB: Int) async throws {
+    public func splitWim(from source: URL, to destination: URL, partSizeMB: Int,
+                         progress: @escaping @Sendable (Int64) -> Void) async throws {
         guard let wimlib else { throw FlashError.wimSplitterMissing }
         try FileManager.default.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try await Shell.run(wimlib, ["split", source.path, destination.path, String(partSizeMB)])
+        // wimlib reports progress only as terminal text, so watch the parts grow instead.
+        let watcher = Task {
+            while true {
+                try await Task.sleep(for: .milliseconds(500))
+                progress(Self.sizeOfParts(destination))
+            }
+        }
+        let result: Result<Data, Error>
+        do {
+            result = .success(try await Shell.run(wimlib, ["split", source.path, destination.path, String(partSizeMB)]))
+        } catch {
+            result = .failure(error)
+        }
+        watcher.cancel()
+        _ = await watcher.result   // no late report once this returns
+        _ = try result.get()
+    }
+
+    /// Total size of `install.swm`, `install2.swm`, `install3.swm`…
+    static func sizeOfParts(_ first: URL) -> Int64 {
+        let stem = first.deletingPathExtension().path
+        var total: Int64 = 0
+        var path = first.path, number = 1
+        while let size = try? FileManager.default.attributesOfItem(atPath: path)[.size] as? Int64 {
+            total += size
+            number += 1
+            path = "\(stem)\(number).\(first.pathExtension)"
+        }
+        return total
     }
 
     private var wimlib: String? {

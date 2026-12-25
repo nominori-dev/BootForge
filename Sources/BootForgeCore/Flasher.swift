@@ -95,10 +95,14 @@ public struct Flasher: Sendable {
 
         if let wim = layout.wimToSplit {
             try Task.checkCancellation()
-            progress(.init(stage: .splitting, fraction: Double(done) / total))
+            let base = done
+            progress(.init(stage: .splitting, fraction: Double(base) / total))
             try await system.splitWim(from: mount.appending(path: wim.relativePath),
                                       to: volume.appending(path: "sources/install.swm"),
-                                      partSizeMB: Self.wimPartSizeMB)
+                                      partSizeMB: Self.wimPartSizeMB) { written in
+                // Each part has its own header, so the parts add up to slightly more than the original.
+                progress(.init(stage: .splitting, fraction: Double(base + min(written, wim.size)) / total))
+            }
         }
 
         progress(.init(stage: .ejecting, fraction: 1))
