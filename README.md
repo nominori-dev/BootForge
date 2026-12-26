@@ -26,11 +26,18 @@ The finished drive is FAT32 and is made for PCs that start with UEFI.
 
 ## Download
 
-Finished versions will appear on the [Releases](https://github.com/nominori-dev/BootForge/releases) page.
+Get the latest version from the [Releases](https://github.com/nominori-dev/BootForge/releases) page.
+You need a Mac with Apple silicon and macOS 14 or later.
 
 > [!IMPORTANT]
-> **There is no release yet.** BootForge isn't signed or notarized by Apple, and so far it has only been
-> tested on one real PC. Until then, you can build it yourself and try it on a USB drive you can spare.
+> **This is an early test version.** It isn't signed or notarized by Apple, and so far BootForge has only been
+> tested on one real PC. Try it on a USB drive you can spare.
+
+macOS blocks the app the first time. To allow it:
+
+1. Unzip the download, move BootForge to your Applications folder and open it. Close the warning.
+2. Go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway** next to BootForge.
+3. Confirm that you want to open it. You only need to do this once per version.
 
 ### Build from source
 
